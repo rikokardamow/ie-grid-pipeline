@@ -166,6 +166,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
 - **Acceptance test.** `grep -n "serif type" docs/README.md` returns only "sans-serif"; `grep -c "until the licence is checked" .gitignore` -> 0; `grep -c "ops/check.sh" README.md` >= 1; `grep -c "RIGHTS.md" README.md` >= 1 (after I-03). `uv run pytest -q` still passes (`test_readme_charts` reads the README).
 - **Rights impact.** None.
 - **Implement in this run: yes.**
+- **Status: done in 476c7db. pytest 594 passed, 46 skipped; ruff clean. The RIGHTS.md and RISK.md pointers in README.md landed with I-03 and I-04**
 
 ### I-07 The four unpushed commits: layer 12 and the look-test fix (owner decision)
 
