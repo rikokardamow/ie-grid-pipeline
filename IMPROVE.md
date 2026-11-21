@@ -159,6 +159,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
   `derating` test: `left_alone` for a row labelled `Autoproduce r` reads `Autoproducer`.
 - **Rights impact.** None.
 - **Implement in this run: yes.**
+- **Status: done in 64725f6. pytest 625 passed, 27 skipped (7 new tests: 6 in test_vocab.py, 1 in test_weekly.py; 6 and 1 rather than the 5 specified); ruff clean; site 30 passed, tsc clean. A hit is flagged through run.flag, so it lands in run_log.problems as 'new technology label: ...' (not run.notes). The canary runs inside weekly.steps only: no scheduler**
 
 ### I-06 Stale-text sweep
 
