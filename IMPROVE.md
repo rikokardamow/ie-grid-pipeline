@@ -128,6 +128,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
 - **Acceptance test.** `uv run pytest tests/test_rights.py -q` -> 3 passed. Hand-worked: the host set from the CSVs has 16 members before and after stripping `www.` (no two hosts differ only by `www.`; `cms.eirgrid.ie` keeps its prefix, so list it under the EirGrid row explicitly), and the test's missing-hosts list is empty. Planting a row in `resolutions.csv` with `https://example.org/x` makes test (1) fail naming `example.org`.
 - **Rights impact.** This is the rights item. It publishes no new data.
 - **Implement in this run: yes.**
+- **Status: done in 269e4c2. pytest 617 passed, 27 skipped (4 new rights tests, one more than the 3 specified: a planted-host test); ruff clean. 20 sources: a 2, b 3, d 15. Class d data in tracked files: see the owner-decision note at the top of this file**
 
 ### I-04 Write the root `RISK.md`
 
