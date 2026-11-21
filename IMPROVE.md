@@ -107,6 +107,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
 - **Acceptance test.** `env -u VIRTUAL_ENV uv run pytest -q` -> `613 passed, 27 skipped` (594 + 19 and 46 - 19). `uv run pytest tests/test_paper_figures.py -q` shows 18 passed, 6 skipped (the store ones). Two runs from the fixture write byte-identical `.pdf/.png/.tex` (the existing `test_two_runs_write_the_same_bytes`, now running).
 - **Rights impact.** None new: the fixture is already public in the repo and carries derived numbers plus the project names the page already shows under the recorded permissions.
 - **Implement in this run: yes.**
+- **Status: done in 18ae55b. pytest 613 passed, 27 skipped; ruff clean; test_paper_figures 18 passed, 6 skipped (store)**
 
 ### I-03 Write `RIGHTS.md` and tie every cited source to a row
 
