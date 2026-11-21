@@ -20,7 +20,7 @@ from pathlib import Path
 import matplotlib.dates
 
 from iegrid import paper_style as ps
-from iegrid import parse, store
+from iegrid import parse, store, vocab
 
 NAVY, BLUE, GREY = ps.PALETTE[0], ps.PALETTE[1], ps.PALETTE[2]
 TEXT, MUTED, BORDER = ps.TOKENS["text"], ps.TOKENS["text_muted"], ps.TOKENS["border"]
@@ -51,7 +51,7 @@ OTHER = "Other"
 
 
 def group(technology: str) -> str:
-    return TECH_GROUP.get(technology, OTHER)
+    return TECH_GROUP.get(vocab.canon(technology), OTHER)
 
 
 def new_figure(height: float, *, bars: bool = False, width: float = ps.FULL):

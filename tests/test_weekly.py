@@ -1,6 +1,6 @@
 """g8: the weekly run logs one row whatever happens, and says what needs a look."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +18,7 @@ def steps(monkeypatch, tmp_path):
         ingest=SimpleNamespace(stored=[], missing_sources=[], errors=[], unknown_links=[]),
         load=SimpleNamespace(parsed=[], errors=[]),
         report_error=None,
+        vocab=[],
         ecp_notes=["read 40 rows from ECP-2.5 results", "download https://x/ECP.pdf: timed out"],
     )
 
@@ -42,6 +43,7 @@ def steps(monkeypatch, tmp_path):
     monkeypatch.setattr(weekly.esb_legacy, "load", lambda con, now: (0, [], []))
     monkeypatch.setattr(weekly.grid, "queries_for", lambda con: [])
     monkeypatch.setattr(weekly.grid, "fetch_places", lambda q: [])
+    monkeypatch.setattr(weekly.vocab, "unknown_labels", lambda con: got.vocab)
     return got, calls, tmp_path
 
 
@@ -100,6 +102,19 @@ def test_a_refused_edition_or_a_new_kind_of_link_needs_a_look_but_does_not_fail(
     problems = rows(con)[0][4]
     assert "unknown link: https://www.eirgrid.ie/TSO-Connected-Generators.pdf" in problems
     assert "load: eirgrid.tso_contracted_wind #170" in problems
+
+
+def test_a_new_technology_word_needs_a_look_and_a_quiet_week_stays_ok(con, steps):
+    got, _, tmp = steps
+    got.ecp_notes = ["read 40 rows from ECP-2.5 results"]
+    got.vocab = [("eirgrid.tso_contracted_nonwind", date(2026, 8, 5), "Hydrogen", 50.0)]
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW)
+    assert run.status == "attention"
+    text = rows(con)[0][4]
+    assert 'new technology label: "Hydrogen" 50.0 MW on eirgrid.tso_contracted_nonwind (2026-08-05)' in text
+    got.vocab = []
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW + timedelta(weeks=1))
+    assert run.status == "ok"
 
 
 def test_a_missing_list_fails_the_run_but_the_report_is_still_written(con, steps):

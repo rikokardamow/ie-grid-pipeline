@@ -184,7 +184,7 @@ SOURCES = ("eirgrid.tso_contracted_wind", "eirgrid.tso_contracted_nonwind",
 
 def build(con) -> dict | None:
     """The report section; None until derating.csv has rows for two capacity years."""
-    from iegrid import metrics, parse
+    from iegrid import metrics, parse, vocab
 
     try:
         rows = load()
@@ -206,6 +206,7 @@ def build(con) -> dict | None:
     left: dict[str, float] = {}
     for _src, _asof, _ref, name, tech, mec in projects:
         mw = float(mec or 0)
+        tech = vocab.canon(tech)   # the PDF's mid-word wrap reads as one word
         cls = CLASS_OF.get(tech)
         if tech == "Interconnector":
             cls = "Interconnector" if any(g in name for g in GB_INTERCONNECTORS) else None

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from iegrid import connected, counties, esb_legacy, grid, ingest, load, parse, report, store
+from iegrid import connected, counties, esb_legacy, grid, ingest, load, parse, report, store, vocab
 
 
 @dataclass
@@ -91,6 +91,12 @@ def steps(con, run: Run, out: Path, raw: Path, now: datetime, **ingest_kw) -> No
     run.flag(connected_problems, "connected lists", "attention")
     _, legacy_problems, _ = esb_legacy.load(con, now)  # ESB's archived 2017-2023 lists, likewise
     run.flag(legacy_problems, "ESB legacy lists", "attention")
+
+    # the vocabulary canary: a technology word no grouping table knows would otherwise be
+    # bucketed into "Other" with no note. It repeats weekly until the word is added to vocab
+    run.flag([f'"{label}" {mw} MW on {source_id} ({as_of})'
+              for source_id, as_of, label, mw in vocab.unknown_labels(con)],
+             "new technology label", "attention")
 
     if ecp_due(con):
         notes = counties.read_ecp_files(con, now)
