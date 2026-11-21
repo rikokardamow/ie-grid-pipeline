@@ -1,0 +1,84 @@
+"""RIGHTS.md is the rights register of a public repository: every host cited in a tracked
+data file has a row that names that file, every row has a class a to d, and a class d row can
+never be silent (it carries the words "owner to read")."""
+
+import csv
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
+from iegrid import store
+
+ROOT = store.ROOT
+DATA = ROOT / "src" / "iegrid" / "data"
+CLASSES = {"a", "b", "c", "d"}
+
+
+def parse_register(text: str) -> list[dict[str, str]]:
+    """The rows of the markdown table whose header has a `class` column."""
+    lines = [ln for ln in text.splitlines() if ln.startswith("|")]
+    head = next(i for i, ln in enumerate(lines) if "| class |" in ln)
+    cols = [c.strip() for c in lines[head].strip().strip("|").split("|")]
+    rows = []
+    for ln in lines[head + 2:]:  # skip the |---| rule
+        cells = [c.strip() for c in ln.strip().strip("|").split(" | ")]
+        assert len(cells) == len(cols), ln[:80]
+        rows.append(dict(zip(cols, cells, strict=True)))
+    return rows
+
+
+def cited_hosts(data_dir: Path = DATA) -> dict[str, set[str]]:
+    """host -> the CSV files that cite it, from every column holding a URL."""
+    out: dict[str, set[str]] = {}
+    for path in sorted(data_dir.glob("*.csv")):
+        with path.open(newline="") as fh:
+            for row in csv.DictReader(fh):
+                for key, val in row.items():
+                    if key and key.endswith("url") and val and val.strip():
+                        host = (urlparse(val.strip()).hostname or "").lower()
+                        out.setdefault(host.removeprefix("www."), set()).add(path.name)
+    return out
+
+
+def missing(hosts: dict[str, set[str]], rows: list[dict[str, str]]) -> list[str]:
+    """Hosts with no row that both names the host and the file that cites it."""
+    bad = []
+    for host, files in sorted(hosts.items()):
+        for name in sorted(files):
+            ok = any(
+                host in {h.strip().lower().removeprefix("www.") for h in r["hosts"].split(",")}
+                and name in r["where it appears"]
+                for r in rows
+            )
+            if not ok:
+                bad.append(f"{host} ({name})")
+    return bad
+
+
+REGISTER = (ROOT / "RIGHTS.md").read_text()
+
+
+def test_every_cited_host_has_a_row_naming_the_file_that_cites_it():
+    hosts = cited_hosts()
+    assert len(hosts) == 16, sorted(hosts)  # the 16 hosts of the eight CSVs on 2026-11-21
+    assert missing(hosts, parse_register(REGISTER)) == []
+
+
+def test_a_planted_host_is_named_as_missing(tmp_path):
+    (tmp_path / "x.csv").write_text("ref,source_url\nA1,https://example.org/x\n")
+    found = missing(cited_hosts(tmp_path), parse_register(REGISTER))
+    assert found == ["example.org (x.csv)"]
+
+
+def test_every_row_has_a_class_a_to_d():
+    rows = parse_register(REGISTER)
+    assert len(rows) >= 10
+    assert {r["class"] for r in rows} <= CLASSES
+    assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", r["read on"]) for r in rows)
+    assert all(r["read by"] for r in rows)
+
+
+def test_a_class_d_row_always_says_owner_to_read():
+    rows = [r for r in parse_register(REGISTER) if r["class"] == "d"]
+    assert rows
+    assert [r["source_id"] for r in rows if "owner to read" not in r["licence, as read"]] == []

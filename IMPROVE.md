@@ -1,5 +1,7 @@
 # IMPROVE.md: what would most improve ie-grid-pipeline
 
+> **OWNER DECISION before merging (added by implementer run-01, I-03).** `RIGHTS.md` records 15 of its 20 sources as class d (no reuse terms, or terms not readable by a plain request), and their data is in tracked files of this public repo: `derating.csv` (SEM-O, 564 rows), `adequacy.csv` and `plan_editions.csv` (EirGrid/SONI AIRAA and GCS tables), `external_checks.csv` (IEA Wind), and short quoted extracts with URLs in `resolutions.csv`, `cited_counties.csv` and `cited_stations.csv`. Nothing was moved or deleted. Also: class b for the EirGrid and ESB Networks lists rests on the owner's report of written permission, whose wording is not in the repo. See `RIGHTS.md` and `PARKING.md` (2026-11-21).
+
 Written 21 November 2026 in the worktree `~/Projects/_improve/ie-grid-pipeline`, branch `improve/run-01`, cut from `origin/main` at `02feb5b`. No code was changed in this session; this file and a few `PARKING.md` lines are the only edits. A separate implementer builds the items marked **implement in this run: yes**, working only from what is written here.
 
 ## 1. State
