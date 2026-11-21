@@ -150,7 +150,7 @@ Or step by step:
     uv run python -m iegrid.readme_charts  # the charts above, into docs/img/ (.png, .pdf, .tex)
     uv run pytest
 
-Before a merge, `ops/check.sh` runs ruff, pytest, the site tests and the type check. In a git worktree run `env -u VIRTUAL_ENV uv run ...` (never `uv run --active`, which repoints the main checkout's install at the worktree).
+Before a merge, `ops/check.sh` runs ruff, pytest, the site tests and the type check. In a git worktree run `env -u VIRTUAL_ENV uv run ...` (never `uv run --active`, which repoints the main checkout's install at the worktree). The chart tests need no data: without `data/reports` they draw from the committed report in `site/tests/fixtures/report.json`.
 
 The dashboard is a static Next.js page built from the report and served locally:
 

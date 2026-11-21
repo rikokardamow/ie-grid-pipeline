@@ -2,9 +2,26 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from iegrid import store
+
+FIXTURE_REPORT = store.ROOT / "site" / "tests" / "fixtures" / "report.json"
+
+
+def newest_report_or_fixture() -> Path:
+    """The newest weekly report on this machine, else the report committed for the site's tests,
+    so the chart tests run on a clean clone. When a chart gains a field the fixture lacks, the
+    test fails there: regenerate the fixture (docs/README.md, Figures)."""
+    reports = sorted((store.ROOT / "data" / "reports").glob("*.json"))
+    return reports[-1] if reports else FIXTURE_REPORT
+
+
+@pytest.fixture(scope="session")
+def report_path() -> Path:
+    return newest_report_or_fixture()
 
 
 def make_pdf(lines: list[str], *more_pages: list[str]) -> bytes:
