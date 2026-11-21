@@ -96,6 +96,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
 - **Acceptance test.** `cd site && pnpm test` -> `Tests 27 passed (27)`; `pnpm exec tsc --noEmit` clean. Hand check: with `RECORD_SITE` pointed at a temp dir whose `base.css` is ours plus `\n.x{color:var(--state-miss)}`, the test passes; with ours plus `:root{--text:#000}` it fails.
 - **Rights impact.** None.
 - **Implement in this run: yes.** Small, local, no choice to make.
+- **Status: done in a54c504. site: 30 passed (27 plus 3 tests of the rule itself), tsc clean; hand check with RECORD_SITE: appended var(--state-miss) rule passes, appended :root{--text:#000} fails**
 
 ### I-02 Run the chart lint on a clean clone from the committed report fixture
 
