@@ -139,6 +139,7 @@ Read only. Worth standing on, by vendoring (this repo is public, desk-core is pr
 - **Acceptance test.** File exists; `tests/test_rights.py` (I-03) or a two-line `tests/test_docs.py` asserts `RISK.md` names every `source_id` in `sources.SOURCES` (8) so a new list cannot be added without a risk line. Hand count: 8 source ids present.
 - **Rights impact.** None.
 - **Implement in this run: yes.**
+- **Status: done in e7dca3e. pytest 618 passed, 27 skipped; ruff clean. 8 source ids present in RISK.md**
 
 ### I-05 Vocabulary canary for technology labels, and the "Autoproduce r" alias
 
