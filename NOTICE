@@ -8,6 +8,13 @@ Data and credits (the MIT licence in LICENSE covers the code only)
   Licence (https://www.openstreetmap.org/copyright).
 - IEA Wind TCP Annual Report 2022, Ireland chapter (national team: SEAI): quoted in
   src/iegrid/data/external_checks.csv with the words and date read.
-- Other sources cited in src/iegrid/data/resolutions.csv are quoted with their URLs.
+- SEM-O Capacity Auction Initial Auction Information Packs: de-rating factors in
+  src/iegrid/data/derating.csv, each row with its page.
+- EirGrid and SONI adequacy assessments and capacity statements: tables in src/iegrid/data/adequacy.csv
+  and src/iegrid/data/plan_editions.csv, each row with its page.
+- Other sources cited in src/iegrid/data/resolutions.csv are quoted with their URLs, as are the short
+  quotations in src/iegrid/data/cited_counties.csv and src/iegrid/data/cited_stations.csv.
+- Licence classes and the terms as read are in RIGHTS.md; several of these sources' terms are not yet
+  confirmed.
 
 The raw PDFs and the store are not in this repository.

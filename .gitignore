@@ -1,5 +1,7 @@
 # Raw PDFs and the store stay local: the lists are not redistributed, only derived numbers are published (NOTICE; licence answered 2026-10-29, PARKING.md).
 /data/
+# arXiv export of the figures (ops/export_paper_figures.py): none is public domain, so it is never committed (RIGHTS.md)
+/paper/
 __pycache__/
 .venv/
 .pytest_cache/

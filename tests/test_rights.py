@@ -82,3 +82,24 @@ def test_a_class_d_row_always_says_owner_to_read():
     rows = [r for r in parse_register(REGISTER) if r["class"] == "d"]
     assert rows
     assert [r["source_id"] for r in rows if "owner to read" not in r["licence, as read"]] == []
+
+
+def test_every_class_d_data_file_is_named_in_the_notice():
+    """NOTICE is the public credits file: a tracked data file the register holds as class d must be
+    named there too, so the open rights question is visible in a second public file."""
+    on_disk = {p.name for p in DATA.iterdir() if p.is_file()}
+    named = set()
+    for r in parse_register(REGISTER):
+        if r["class"] == "d":
+            named |= {n for n in on_disk if n in r["where it appears"]}
+    assert named == {"derating.csv", "adequacy.csv", "plan_editions.csv", "external_checks.csv",
+                     "resolutions.csv", "cited_counties.csv", "cited_stations.csv"}
+    notice = (ROOT / "NOTICE").read_text()
+    assert [n for n in sorted(named) if n not in notice] == []
+    assert notice.count("RIGHTS.md") == 1
+
+
+def test_a_paper_export_cannot_be_committed_by_accident():
+    """No figure here is public domain, so ops/export_paper_figures.py's output (paper/) stays untracked,
+    with an anchored ignore pattern."""
+    assert "/paper/" in (ROOT / ".gitignore").read_text().splitlines()
