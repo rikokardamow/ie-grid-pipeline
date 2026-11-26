@@ -175,7 +175,7 @@ def latest_contracted(con) -> list[tuple[int, int, region.Project]]:
     rows = con.execute(f"""
         select r.publication_id, r.row_order, r.project_ref, l.source_id, r.name, r.mec_mw,
                r.node, r.station_110kv
-        from project_row r join ({store.LATEST_LIVE}) l using (publication_id)
+        from project_row r join ({store.latest_live_sql()}) l using (publication_id)
         where l.source_id like '%contracted%' and r.parser_version = {int(parse.PARSER_VERSION)}
         order by r.publication_id, r.row_order
     """).fetchall()

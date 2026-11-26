@@ -281,12 +281,20 @@ def insert(con: duckdb.DuckDBPyConnection, pub: Publication) -> int | None:
     return row[0] if row else None
 
 
-# The newest live edition of each list, one publication_id per source. Two editions
-# can share an as-of (a re-issue), so this picks by as-of, then publication time.
-LATEST_LIVE = """
-    select source_id, arg_max(publication_id, (as_of, published_at)) as publication_id
-    from publication where fetched_from is null group by source_id
+def latest_live_sql() -> str:
+    """SQL giving (source_id, publication_id): the newest live edition of each list that parsed at
+    the current parser version. An edition the load refused is not an empty list, so the one before
+    it stands (the same rule metrics._latest uses). Two editions can share an as-of (a re-issue),
+    so this picks by as-of, then publication time. parse is imported on call: it loads pdfplumber."""
+    from iegrid import parse
+
+    return f"""
+    select p.source_id, arg_max(p.publication_id, (p.as_of, p.published_at)) as publication_id
+    from publication p join parse_result r on r.publication_id = p.publication_id
+        and r.parser_version = {int(parse.PARSER_VERSION)}
+    where p.fetched_from is null group by p.source_id
 """
+
 
 def build_parser_version(con, build_id: int | None = None) -> int:
     """The parser version a region build read its project rows at (in its rules key,

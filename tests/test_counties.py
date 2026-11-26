@@ -20,6 +20,7 @@ def test_which_files_are_results():
 
 def add_contracted(con, rows):
     pid = store.insert(con, PUB)
+    con.execute("insert into parse_result values (?, ?, 1, 1, 1, 1, now())", [pid, parse.PARSER_VERSION])
     for i, (ref, name, mec, node) in enumerate(rows, start=1):
         con.execute("insert into project_row (publication_id, parser_version, row_order, page, "
                     "project_ref, name, technology, mec_mw, node, station_110kv, voltage, "

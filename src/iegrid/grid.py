@@ -300,7 +300,7 @@ def placements(con, idx: dict[str, list[Substation]], ecp: dict) -> list[Placeme
     rows = con.execute(f"""
         select p.source_id like 'eirgrid%', r.node, r.station_110kv, r.mec_mw, r.project_ref,
                r.name
-        from project_row r join ({store.LATEST_LIVE}) l using (publication_id)
+        from project_row r join ({store.latest_live_sql()}) l using (publication_id)
         join publication p using (publication_id)
         where p.source_id like '%contracted%' and r.parser_version = {int(parse.PARSER_VERSION)}
           and coalesce(r.technology, '') <> 'Interconnector'

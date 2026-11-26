@@ -152,12 +152,14 @@ def publication_lag(con):
 
 def technology_groups(con):
     """{group: [transmission MW, distribution MW]} in display order (Other last), and the
-    as-of date of each side, from the latest live contracted editions."""
+    oldest as-of date of each side, from the newest parsed live contracted edition of each list.
+    Only status 'Contracted' counts: ESB's 'On Hold' rows are left out of this headline and counted
+    in report._queue, so the two distribution totals can differ by the On Hold MW."""
     rows = con.execute(f"""
         select p.source_id like 'eirgrid%' as transmission, r.technology, p.as_of,
                sum(r.mec_mw) as mw
         from project_row r join publication p using (publication_id)
-        join ({store.LATEST_LIVE}) l using (publication_id)
+        join ({store.latest_live_sql()}) l using (publication_id)
         where p.source_id like '%contracted%' and r.status = 'Contracted'
           and r.parser_version = {int(parse.PARSER_VERSION)}
         group by all
@@ -167,7 +169,7 @@ def technology_groups(con):
     for transmission, tech, d, mw in rows:
         g = groups.setdefault(group(tech), [Decimal(0), Decimal(0)])
         g[0 if transmission else 1] += mw
-        as_of[transmission] = d
+        as_of[transmission] = d if as_of[transmission] is None else min(as_of[transmission], d)
     order = sorted(groups, key=lambda g: (g == OTHER, -sum(groups[g])))
     return order, groups, as_of
 
@@ -215,7 +217,7 @@ def _top_groups(con, source_id: str, n: int) -> str:
     """'solar 4.5 GW, battery storage 1.9 GW, ...' for the newest live edition of a list."""
     rows = con.execute(f"""
         select r.technology, sum(r.mec_mw) from project_row r
-        join ({store.LATEST_LIVE}) l using (publication_id)
+        join ({store.latest_live_sql()}) l using (publication_id)
         where l.source_id = ? and r.parser_version = {int(parse.PARSER_VERSION)}
         group by 1
     """, [source_id]).fetchall()

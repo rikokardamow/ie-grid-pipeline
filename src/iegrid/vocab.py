@@ -42,7 +42,7 @@ def unknown_labels(con) -> list[tuple[str, object, str, float]]:
     rows = con.execute(f"""
         select p.source_id, p.as_of, r.technology, sum(r.mec_mw)
         from project_row r join publication p using (publication_id)
-        join ({store.LATEST_LIVE}) l using (publication_id)
+        join ({store.latest_live_sql()}) l using (publication_id)
         where p.source_id like '%contracted%' and r.parser_version = {int(parse.PARSER_VERSION)}
         group by all
     """).fetchall()

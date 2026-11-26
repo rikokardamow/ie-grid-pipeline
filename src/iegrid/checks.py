@@ -183,12 +183,12 @@ def hand_count_pages(con) -> str:
 
 def by_technology(con) -> str:
     from iegrid import parse
-    from iegrid.store import LATEST_LIVE
+    from iegrid.store import latest_live_sql
 
     return table(con, f"""
         select l.source_id, r.technology, count(*) as projects,
                sum(r.mec_mw)::decimal(12,1) as mw
-        from project_row r join ({LATEST_LIVE}) l using (publication_id)
+        from project_row r join ({latest_live_sql()}) l using (publication_id)
         where r.parser_version = {int(parse.PARSER_VERSION)}
         group by all order by l.source_id, mw desc
     """)
