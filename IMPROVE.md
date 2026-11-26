@@ -352,6 +352,7 @@ None of I-01 to I-06 is partial; all are done.
 - **Acceptance.** `grep -c "RIGHTS.md" NOTICE` gives 1. Every file named in `RIGHTS.md`'s class d rows that sits under `src/iegrid/data/` is also named in `NOTICE`; add this as a test in `tests/test_rights.py`, hand count 7 files: `derating.csv`, `adequacy.csv`, `plan_editions.csv`, `external_checks.csv`, `resolutions.csv`, `cited_counties.csv`, `cited_stations.csv`. `git check-ignore -q paper/_export/x` exits 0. pytest passes.
 - **Risk.** None to numbers. It makes the open rights question more visible in a second public file, which is honest.
 - **Implement in this run: yes** for NOTICE, docs and `.gitignore`. **No** for the report caveat: the owner chooses its wording with the permission text.
+- **Status:** done in 0f9976e (NOTICE, docs/README.md, .gitignore only; the report.py caveat left alone, as the item says). Hand count confirmed: 7 class d files under src/iegrid/data/ in RIGHTS.md's where-it-appears column, all now named in NOTICE; `grep -c RIGHTS.md NOTICE` -> 1; `git check-ignore -q paper/_export/x` exits 0. Two tests added to tests/test_rights.py (the .gitignore test reads the file rather than calling git, so it also works outside a clone). `pytest -q -p no:warnings` -> 654 passed, 27 skipped; `ruff check` -> All checks passed. Owner: the report.py caveat and the README's permission sentence still disagree until you paste the permission text (PARKING 2026-11-21).
 
 ### I-24 Seven of the sixteen README charts draw on class d sources: register them and stop an eighth
 
