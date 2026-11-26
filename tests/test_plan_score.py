@@ -188,3 +188,46 @@ def test_the_section_carries_what_it_could_not_classify():
 
 def test_nothing_is_unclassified_without_the_list():
     assert plan_score.unclassified(store.connect(":memory:")) == []
+
+
+FROZEN = Path(__file__).parents[1] / "docs" / "layers" / "11-plan-score" / "SCORING-2026.md"
+
+
+def frozen_table() -> dict[str, tuple[float, float | None]]:
+    """edition -> (expected, naive) from the frozen file's table, in MW."""
+    import re
+
+    got = {}
+    for m in re.finditer(r"^\| (GCS \d{4}|AIRAA \d{4}) \| [\d-]+ \| ([\d,]+) \| (none|[\d,]+) \|$",
+                         FROZEN.read_text(), re.MULTILINE):
+        naive = None if m[3] == "none" else float(m[3].replace(",", ""))
+        got[m[1]] = (float(m[2].replace(",", "")), naive)
+    return got
+
+
+def test_the_frozen_scorecard_holds_the_numbers_the_code_computes_from_the_printed_tables():
+    operational = sum(r["mw"] for r in ROWS if r["series"] == "operational")
+    editions = plan_score.editions_for(ROWS, 2026)
+    assert [e for e, _ in editions] == ["GCS 2022", "GCS 2023", "AIRAA 2025", "AIRAA 2026"]
+    computed = {e: (plan_score.cumulative(ROWS, e, "expected", 2026, operational),
+                    plan_score.cumulative(ROWS, e, "awarded", 2026, operational)) for e, _ in editions}
+    assert computed == {"GCS 2022": (1100.0, None), "GCS 2023": (820.0, 1630.0),       # hand-worked, see the file
+                        "AIRAA 2025": (820.0, 1100.0), "AIRAA 2026": (802.0, 1092.0)}
+    assert frozen_table() == computed
+
+
+def test_the_frozen_scorecard_still_needs_what_it_says_at_the_observed_floor():
+    got = by(plan_score.score(ROWS, DSO, date(2026, 10, 1)), 2026)
+    assert got["observed_mw"] == 307.2 and not got["scored"]
+    assert [e["still_needs_mw"] for e in got["editions"]] == [792.8, 512.8, 512.8, 494.8]
+    text = FROZEN.read_text()
+    for needs in ("792.8", "512.8", "494.8", "917.2"):
+        assert needs in text
+
+
+def test_the_frozen_scorecard_is_the_file_its_hash_names():
+    import hashlib
+
+    recorded, name = FROZEN.with_name(FROZEN.name + ".sha256").read_text().split()
+    assert name == FROZEN.name
+    assert recorded == hashlib.sha256(FROZEN.read_bytes()).hexdigest()
