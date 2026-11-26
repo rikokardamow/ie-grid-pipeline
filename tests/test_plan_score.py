@@ -1,12 +1,12 @@
 """Scoring the plan: the printed tables, what an edition may be scored on, and the arithmetic."""
 
 import csv
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
-from iegrid import connected, derating, plan_score, resolutions, store
+from iegrid import connected, derating, parse, plan_score, resolutions, store
 from tests.test_derating import add_named, pub
 
 ROWS = plan_score.load()
@@ -101,3 +101,56 @@ def test_a_sourced_connection_is_an_outcome_and_a_connected_ref_still_wins():
     answers = resolutions.for_leavers()
     assert answers["TG383"]["verdict"] == "connected" and answers["TG385"]["verdict"] == "reorganised"
     assert connected.CONNECTED_SOURCED == "connected (sourced)"
+
+
+NOW = datetime(2027, 1, 10, tzinfo=UTC)
+TSO_LIST, DSO_LIST = plan_score.TSO_LIST, plan_score.DSO_LIST
+
+
+def listing(con, source, as_of, sha, rows=(), parsed=True):
+    """One edition of a list with its rows (technology, MW, energised on), parsed or refused."""
+    pid = store.insert(con, store.Publication(
+        source, f"u-{sha}", sha, 1, as_of, datetime(as_of.year, as_of.month, as_of.day, tzinfo=UTC),
+        "last-modified", "estimated", f"raw/{sha}.pdf", NOW))
+    if parsed:
+        con.execute("insert into parse_result values (?, ?, 1, 1, 1, 1, now())", [pid, parse.PARSER_VERSION])
+    for i, (tech, mw, energised) in enumerate(rows, 1):
+        con.execute("insert into project_row values (?, ?, ?, 1, ?, 'n', ?, ?, '', '', '', '', '', null, ?, '', '', null)",
+                    [pid, parse.PARSER_VERSION, i, f"ES{i}", tech, mw, energised])
+    return pid
+
+
+OCGT = [("OCGT", 115.2, date(2025, 3, 31))]
+
+
+def test_a_year_is_scored_by_the_energised_list_not_by_the_other_lists_date():
+    # EirGrid's list, 5 days after its as-of, passes 31 Dec first; ESB's, which dates arrivals, has not
+    con = store.connect(":memory:")
+    listing(con, TSO_LIST, date(2027, 1, 5), "t")
+    listing(con, DSO_LIST, date(2026, 10, 1), "d", OCGT)
+    got = plan_score.build(con, ROWS)
+    assert [y["year"] for y in got["years"]] == [2024, 2025, 2026]
+    assert by(got, 2026)["scored"] is False and by(got, 2025)["scored"] is True
+    assert by(got, 2026)["observed_mw"] == 307.2            # 192 + 115.2
+    assert got["as_of"] == "2026-10-01" and got["tso_as_of"] == "2027-01-05"
+
+
+def test_the_year_is_scored_and_the_next_opens_once_esbs_list_passes_its_end():
+    con = store.connect(":memory:")
+    listing(con, TSO_LIST, date(2027, 1, 5), "t")
+    listing(con, DSO_LIST, date(2026, 10, 1), "d", OCGT)
+    listing(con, DSO_LIST, date(2027, 1, 1), "d2", OCGT)
+    got = plan_score.build(con, ROWS)
+    assert [(y["year"], y["scored"]) for y in got["years"]] == [(2024, True), (2025, True), (2026, True), (2027, False)]
+    assert got["as_of"] == "2027-01-01"
+
+
+def test_a_newer_edition_that_never_parsed_moves_nothing():
+    con = store.connect(":memory:")
+    listing(con, TSO_LIST, date(2027, 1, 5), "t")
+    listing(con, DSO_LIST, date(2026, 10, 1), "d", OCGT)
+    listing(con, DSO_LIST, date(2027, 1, 1), "refused", OCGT, parsed=False)
+    listing(con, TSO_LIST, date(2027, 2, 1), "t-refused", parsed=False)
+    got = plan_score.build(con, ROWS)
+    assert by(got, 2026)["scored"] is False and got["as_of"] == "2026-10-01"
+    assert got["tso_as_of"] == "2027-01-05"

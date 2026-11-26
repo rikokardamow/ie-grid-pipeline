@@ -30,7 +30,7 @@ far as this record has found, anywhere else. So this layer does.
   330 + 200 = 530, the same total a year later, with nothing delivered between the two freezes.
 - **The next test is live.** To meet their end-2026 figures the editions need 495 to 793 MW more, from a list where
   no gas project of auction size has left since the FlexGen units. This scores itself: the first report after
-  the lists pass 31 Dec 2026 marks the year scored.
+  ESB's energised non-renewable list passes 31 Dec 2026 marks the year scored.
 
 ## The six questions
 
