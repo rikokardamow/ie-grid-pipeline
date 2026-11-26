@@ -59,12 +59,19 @@ def _num(s: str) -> Decimal:
 
 def dso_by_edition(con) -> dict[date, dict[int, tuple[float, int]]]:
     """{edition as-of: {year: (MW, projects)}} over the dated rows of both energised lists.
-    An undated row ('pre 2005') is in no year."""
+    An undated row ('pre 2005') is in no year. One file per list and date, the latest published
+    of those the load parsed (as flows.editions picks): a re-issue replaces, never adds."""
     rows = con.execute(f"""
-        select p.as_of, year(r.energised_on), sum(r.mec_mw), count(*)
-        from project_row r join publication p using (publication_id)
-        where p.source_id in ({", ".join(repr(s) for s in DSO_SOURCES)})
-          and r.parser_version = {int(parse.PARSER_VERSION)} and r.energised_on is not null
+        with pick as (
+            select p.source_id, p.as_of, arg_max(p.publication_id, p.published_at) as pid
+            from publication p join parse_result q using (publication_id)
+            where q.parser_version = {int(parse.PARSER_VERSION)}
+              and p.source_id in ({", ".join(repr(s) for s in DSO_SOURCES)})
+            group by 1, 2)
+        select k.as_of, year(r.energised_on), sum(r.mec_mw), count(*)
+        from pick k join project_row r on r.publication_id = k.pid
+         and r.parser_version = {int(parse.PARSER_VERSION)}
+        where r.energised_on is not null
         group by 1, 2 order by 1, 2
     """).fetchall()
     out: dict[date, dict[int, tuple[float, int]]] = defaultdict(dict)
@@ -76,16 +83,19 @@ def dso_by_edition(con) -> dict[date, dict[int, tuple[float, int]]]:
 def legacy_by_edition(con) -> dict[date, dict[int, tuple[float, int]]]:
     """The same series from ESB's 2017-2023 energised lists (esb_legacy.py), for editions where
     both the wind and the non-wind file exist: a year's total from one file alone would look
-    like a collapse, not a revision. {} until the legacy lists are loaded."""
+    like a collapse, not a revision. One file per list and date, the latest published: a re-issue
+    replaces, never adds. {} until the legacy lists are loaded."""
     try:
         both = {r[0] for r in con.execute("""
             select as_of from publication where source_id like 'esb.dso_energised_%wind'
             group by as_of having count(distinct source_id) = 2""").fetchall()}
         rows = con.execute("""
-            select p.as_of, year(l.date_on), sum(l.mec_mw), count(*)
-            from esb_legacy_row l join publication p using (publication_id)
-            where p.source_id like 'esb.dso_energised_%wind' and l.date_on is not null
-              and l.mec_mw is not null
+            with pick as (
+                select source_id, as_of, arg_max(publication_id, published_at) as pid
+                from publication where source_id like 'esb.dso_energised_%wind' group by 1, 2)
+            select k.as_of, year(l.date_on), sum(l.mec_mw), count(*)
+            from pick k join esb_legacy_row l on l.publication_id = k.pid
+            where l.date_on is not null and l.mec_mw is not null
             group by 1, 2""").fetchall()
     except Exception:  # noqa: BLE001 - a store from before the legacy layer
         return {}

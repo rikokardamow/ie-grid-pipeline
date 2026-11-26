@@ -1,10 +1,10 @@
 """Delivery pace: years of cover, its back-test, and the wind table's gate."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
-from iegrid import delivery
+from iegrid import delivery, parse, store
 from tests.conftest import make_pdf
 
 TABLE = ["2014 212.18 1,046.55 1,258.73 - 201.35 201.35",
@@ -101,3 +101,55 @@ def test_the_vintage_check_asks_whether_averaging_still_wins_on_the_series_as_fi
     assert got["averaging_beats_last_year"] is True and got["edition"] == "2012-06-01"
     assert got["through"] == 2011 and got["years"] == 7
     assert delivery.vintage_check({date(2012, 6, 1): eds[date(2012, 6, 1)]}, date(2012, 6, 1)) is None
+
+
+ASOF = date(2026, 10, 1)
+REN, NONREN = "esb.dso_energised_renewable", "esb.dso_energised_nonrenewable"
+WIND, NONWIND = "esb.dso_energised_wind", "esb.dso_energised_nonwind"
+
+
+def copy(con, source, sha, published, mw, *, legacy=False):
+    """One file of a list as of ASOF, with one row (mw, energised 2025-03-01)."""
+    pid = store.insert(con, store.Publication(
+        source, f"u-{sha}", sha, 1, ASOF, published, "last-modified", "estimated", f"raw/{sha}.pdf", published))
+    if legacy:
+        con.execute("insert into esb_legacy_row values (?, 1, 'D1', 'n', 'Solar', ?, '', '', '', '', '', "
+                    "date '2025-03-01', '', '', now())", [pid, mw])
+    else:
+        con.execute("insert into parse_result values (?, ?, 1, 1, 1, 1, now())", [pid, parse.PARSER_VERSION])
+        con.execute("insert into project_row values (?, ?, 1, 1, 'D1', 'n', 'Solar', ?, '', '', '', '', "
+                    "'Energised', null, date '2025-03-01', '', '', null)", [pid, parse.PARSER_VERSION, mw])
+    return pid
+
+
+FIRST, SECOND = datetime(2026, 10, 29, tzinfo=UTC), datetime(2026, 11, 5, tzinfo=UTC)
+
+
+def test_a_reissued_edition_replaces_the_first_copy(con):
+    copy(con, REN, "a", FIRST, 10)
+    copy(con, REN, "b", SECOND, 10)
+    assert delivery.dso_by_edition(con) == {ASOF: {2025: (10.0, 1)}}
+
+
+def test_the_later_file_wins_and_a_second_list_of_the_same_date_still_adds(con):
+    copy(con, REN, "a", FIRST, 10)
+    copy(con, REN, "b", SECOND, 12)
+    assert delivery.dso_by_edition(con) == {ASOF: {2025: (12.0, 1)}}
+    copy(con, NONREN, "c", FIRST, 5)
+    assert delivery.dso_by_edition(con) == {ASOF: {2025: (17.0, 2)}}
+
+
+def test_a_copy_the_load_has_not_parsed_does_not_replace_the_one_that_has(con):
+    copy(con, REN, "a", FIRST, 10)
+    pid = copy(con, REN, "b", SECOND, 12)
+    con.execute("delete from parse_result where publication_id = ?", [pid])
+    assert delivery.dso_by_edition(con) == {ASOF: {2025: (10.0, 1)}}
+
+
+def test_a_reissued_legacy_edition_replaces_the_first_copy_too(con):
+    copy(con, WIND, "a", FIRST, 10, legacy=True)
+    copy(con, WIND, "b", SECOND, 10, legacy=True)
+    copy(con, NONWIND, "c", FIRST, 5, legacy=True)
+    assert delivery.legacy_by_edition(con) == {ASOF: {2025: (15.0, 2)}}
+    copy(con, WIND, "d", datetime(2026, 11, 6, tzinfo=UTC), 12, legacy=True)
+    assert delivery.legacy_by_edition(con) == {ASOF: {2025: (17.0, 2)}}
