@@ -336,6 +336,7 @@ None of I-01 to I-06 is partial; all are done.
 - **Acceptance.** As-of dates 2026-01-01, 04-01, 07-01, 10-01 give gaps of 90, 91 and 92, median 91, threshold 136.5. With `today = date(2027, 2, 15)` the age is 137 and the result is `[(sid, date(2026, 10, 1), 137, 91)]`. With `date(2027, 2, 13)` the age is 135 and the result is `[]`. Three dates give `[]`. A weekly test with the check stubbed gives `attention` and the note text. `test_docs.py` still passes.
 - **Risk.** EirGrid's cadence is irregular (the fixture's last two non-wind editions are 2025-09-17 and 2026-08-05), so the first runs may flag a list that is merely slow. It is attention, not failure, and the factor is one constant.
 - **Implement in this run: yes.**
+- **Status:** done in 8494703. Problem confirmed (nothing in ingest or the weekly run looks at age). `checks.overdue_lists(con, today)` added with `OVERDUE_FACTOR = 1.5`; hand values from the item hold (gaps 90, 91, 92, median 91, 137 days flagged, 135 not, three dates skipped). `weekly.steps` flags `overdue list: ...` as attention; RISK.md has the new row. `pytest -q -p no:warnings` -> 650 passed, 27 skipped; `ruff check` -> All checks passed. The first real run may flag a slow EirGrid list; that is attention, not failure.
 
 ### I-23 Public text out of step with the rights register
 
