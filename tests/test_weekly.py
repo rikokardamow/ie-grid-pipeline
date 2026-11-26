@@ -19,6 +19,7 @@ def steps(monkeypatch, tmp_path):
         load=SimpleNamespace(parsed=[], errors=[]),
         report_error=None,
         vocab=[],
+        unclassified=[],
         ecp_notes=["read 40 rows from ECP-2.5 results", "download https://x/ECP.pdf: timed out"],
     )
 
@@ -44,6 +45,7 @@ def steps(monkeypatch, tmp_path):
     monkeypatch.setattr(weekly.grid, "queries_for", lambda con: [])
     monkeypatch.setattr(weekly.grid, "fetch_places", lambda q: [])
     monkeypatch.setattr(weekly.vocab, "unknown_labels", lambda con: got.vocab)
+    monkeypatch.setattr(weekly.plan_score, "unclassified", lambda con: got.unclassified)
     return got, calls, tmp_path
 
 
@@ -113,6 +115,18 @@ def test_a_new_technology_word_needs_a_look_and_a_quiet_week_stays_ok(con, steps
     text = rows(con)[0][4]
     assert 'new technology label: "Hydrogen" 50.0 MW on eirgrid.tso_contracted_nonwind (2026-08-05)' in text
     got.vocab = []
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW + timedelta(weeks=1))
+    assert run.status == "ok"
+
+
+def test_a_word_layer_11_cannot_classify_needs_a_look_and_a_quiet_week_stays_ok(con, steps):
+    got, _, tmp = steps
+    got.ecp_notes = ["read 40 rows from ECP-2.5 results"]
+    got.unclassified = [("Gas Fired Reciprocating Engines", 50.0, 1)]
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW)
+    assert run.status == "attention"
+    assert 'layer 11 technology word: "Gas Fired Reciprocating Engines" 50.0 MW in 1 rows' in rows(con)[0][4]
+    got.unclassified = []
     _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW + timedelta(weeks=1))
     assert run.status == "ok"
 

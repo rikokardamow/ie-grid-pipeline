@@ -25,11 +25,16 @@ import csv
 from datetime import date
 from pathlib import Path
 
-from iegrid import metrics, parse
+from iegrid import metrics, parse, vocab
 
 DATA = Path(__file__).parent / "data" / "plan_editions.csv"
 START = 2024
 GAS = ("Rice", "RICE", "Nat. Gas", "Gas", "OCGT", "CCGT")   # ESB's words for conventional plant
+# Words on ESB's energised list that are known not to be new conventional plant. A word in neither
+# GAS nor here is surfaced by unclassified(), not guessed: whether "Gas Fired Reciprocating Engines",
+# "CHP", "Diesel" or "HVO" counts is a reading of the AIRAA's definition, so it is the owner's call.
+NOT_CONVENTIONAL = frozenset({"Battery", "Battery Storage", "Solar", "Wind", "Hydro", "Biomass", "Biogas",
+                              "Biogas + AD", "LFG", "Wave", "Synchronous Condenser"})
 TSO_LIST = "eirgrid.tso_contracted_nonwind"
 DSO_LIST = "esb.dso_energised_nonrenewable"
 
@@ -88,6 +93,31 @@ def score(rows: list[dict], dso: list[dict], newest: date) -> dict:
     return {"years": years}
 
 
+def _unclassified(energised: list[dict]) -> list[tuple[str, float, int]]:
+    skip = {vocab.canon(w) for w in (*GAS, *NOT_CONVENTIONAL)}
+    found: dict[str, list] = {}
+    for d in energised:
+        if d["word"] and d["word"] not in skip:
+            hit = found.setdefault(d["word"], [0.0, 0])
+            hit[0] += d["mw"]
+            hit[1] += 1
+    return sorted(((w, round(mw, 1), n) for w, (mw, n) in found.items()), key=lambda x: (-x[1], x[0]))
+
+
+def unclassified(con) -> list[tuple[str, float, int]]:
+    """(word, MW, rows) on the newest parsed ESB energised non-renewable list, energised from the
+    start year, for each technology word that is neither gas (counted as observed) nor known not to
+    be conventional plant. The weekly run flags these: they set observed's floor."""
+    ids = metrics._latest(con, (DSO_LIST,))
+    if not ids:
+        return []
+    rows = con.execute(f"""
+        select technology, mec_mw from project_row
+        where publication_id = ? and parser_version = {int(parse.PARSER_VERSION)} and energised_on >= ?
+    """, [ids[0], date(START, 1, 1)]).fetchall()
+    return _unclassified([{"word": vocab.canon(t), "mw": float(mw)} for t, mw in rows])
+
+
 def build(con, rows: list[dict] | None = None) -> dict | None:
     """The report section; None until the lists it reads are in the store."""
     rows = load() if rows is None else rows
@@ -97,12 +127,14 @@ def build(con, rows: list[dict] | None = None) -> dict | None:
     # The year is scored on the date of the list observed is read from: ESB's energised list. EirGrid's
     # list adds nothing to observed, and it posts weeks before ESB's, so its date would score a year early.
     newest = con.execute("select as_of from publication where publication_id = ?", [ids[0]]).fetchone()[0]
-    marks = ", ".join("?" for _ in GAS)
-    dso = [{"ref": r[0], "name": r[1], "mw": float(r[2]), "energised_on": r[3]} for r in con.execute(f"""
-        select project_ref, name, mec_mw, energised_on from project_row
-        where publication_id = ? and parser_version = {int(parse.PARSER_VERSION)}
-          and technology in ({marks}) and energised_on >= ?
-        order by energised_on""", [ids[0], *GAS, date(START, 1, 1)]).fetchall()]
+    # every row energised from the start year, read in Python so the word goes through vocab.canon
+    energised = [{"ref": r[0], "name": r[1], "mw": float(r[2]), "energised_on": r[3], "word": vocab.canon(r[4])}
+                 for r in con.execute(f"""
+        select project_ref, name, mec_mw, energised_on, technology from project_row
+        where publication_id = ? and parser_version = {int(parse.PARSER_VERSION)} and energised_on >= ?
+        order by energised_on""", [ids[0], date(START, 1, 1)]).fetchall()]
+    gas = {vocab.canon(w) for w in GAS}
+    dso = [{k: v for k, v in d.items() if k != "word"} for d in energised if d["word"] in gas]
     got = score(rows, dso, newest)
     src = {}
     for r in rows:
@@ -113,5 +145,6 @@ def build(con, rows: list[dict] | None = None) -> dict | None:
         if tso_ids else None
     return {**got, "start_year": START, "as_of": str(newest), "tso_as_of": str(tso_as_of),
             "sourced_mw": sum(r["mw"] for r in rows if r["series"] == "operational"),
+            "unclassified": [{"technology": w, "mw": mw, "rows": n} for w, mw, n in _unclassified(energised)],
             "dso_units": [{**d, "energised_on": str(d["energised_on"])} for d in dso],
             "sources": list(src.values())}

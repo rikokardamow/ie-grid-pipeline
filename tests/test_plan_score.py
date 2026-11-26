@@ -154,3 +154,37 @@ def test_a_newer_edition_that_never_parsed_moves_nothing():
     got = plan_score.build(con, ROWS)
     assert by(got, 2026)["scored"] is False and got["as_of"] == "2026-10-01"
     assert got["tso_as_of"] == "2027-01-05"
+
+
+def energised(con, rows):
+    listing(con, TSO_LIST, date(2026, 8, 5), "t")
+    return listing(con, DSO_LIST, date(2026, 10, 1), "d", rows)
+
+
+MIXED = [("OCGT", 115.2, date(2025, 3, 31)), ("Battery", 20.0, date(2025, 5, 1)),
+         ("Gas Fired Reciprocating Engines", 50.0, date(2025, 6, 1)), ("Diesel", 10.0, date(2023, 6, 1))]
+
+
+def test_a_word_that_is_neither_gas_nor_known_to_be_something_else_is_listed_and_not_counted():
+    con = store.connect(":memory:")
+    energised(con, MIXED)
+    assert plan_score.unclassified(con) == [("Gas Fired Reciprocating Engines", 50.0, 1)]   # Diesel is before 2024
+    assert by(plan_score.build(con, ROWS), 2025)["observed_mw"] == 307.2                    # 192 + 115.2, unchanged
+
+
+def test_a_word_is_read_through_canon_so_a_doubled_space_still_counts_as_gas():
+    con = store.connect(":memory:")
+    energised(con, [*OCGT, ("Nat.  Gas", 10.0, date(2025, 7, 1))])
+    assert plan_score.unclassified(con) == []
+    assert by(plan_score.build(con, ROWS), 2025)["observed_mw"] == 317.2
+
+
+def test_the_section_carries_what_it_could_not_classify():
+    con = store.connect(":memory:")
+    energised(con, MIXED)
+    assert plan_score.build(con, ROWS)["unclassified"] == [
+        {"technology": "Gas Fired Reciprocating Engines", "mw": 50.0, "rows": 1}]
+
+
+def test_nothing_is_unclassified_without_the_list():
+    assert plan_score.unclassified(store.connect(":memory:")) == []

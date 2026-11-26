@@ -34,7 +34,19 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from iegrid import connected, counties, esb_legacy, grid, ingest, load, parse, report, store, vocab
+from iegrid import (
+    connected,
+    counties,
+    esb_legacy,
+    grid,
+    ingest,
+    load,
+    parse,
+    plan_score,
+    report,
+    store,
+    vocab,
+)
 
 
 @dataclass
@@ -97,6 +109,10 @@ def steps(con, run: Run, out: Path, raw: Path, now: datetime, **ingest_kw) -> No
     run.flag([f'"{label}" {mw} MW on {source_id} ({as_of})'
               for source_id, as_of, label, mw in vocab.unknown_labels(con)],
              "new technology label", "attention")
+    # layer 11 counts gas on ESB's energised list by a fixed word list; a word on neither side of it
+    # (a reciprocating engine, CHP, diesel) sets observed's floor without anything saying so
+    run.flag([f'"{word}" {mw} MW in {n} rows' for word, mw, n in plan_score.unclassified(con)],
+             "layer 11 technology word", "attention")
 
     if ecp_due(con):
         notes = counties.read_ecp_files(con, now)
