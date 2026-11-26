@@ -20,6 +20,7 @@ def steps(monkeypatch, tmp_path):
         report_error=None,
         vocab=[],
         unclassified=[],
+        overdue=[],
         ecp_notes=["read 40 rows from ECP-2.5 results", "download https://x/ECP.pdf: timed out"],
     )
 
@@ -46,6 +47,7 @@ def steps(monkeypatch, tmp_path):
     monkeypatch.setattr(weekly.grid, "fetch_places", lambda q: [])
     monkeypatch.setattr(weekly.vocab, "unknown_labels", lambda con: got.vocab)
     monkeypatch.setattr(weekly.plan_score, "unclassified", lambda con: got.unclassified)
+    monkeypatch.setattr(weekly.checks, "overdue_lists", lambda con, today: got.overdue)
     return got, calls, tmp_path
 
 
@@ -127,6 +129,19 @@ def test_a_word_layer_11_cannot_classify_needs_a_look_and_a_quiet_week_stays_ok(
     assert run.status == "attention"
     assert 'layer 11 technology word: "Gas Fired Reciprocating Engines" 50.0 MW in 1 rows' in rows(con)[0][4]
     got.unclassified = []
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW + timedelta(weeks=1))
+    assert run.status == "ok"
+
+
+def test_a_list_left_up_but_no_longer_updated_needs_a_look_and_a_quiet_week_stays_ok(con, steps):
+    got, _, tmp = steps
+    got.ecp_notes = ["read 40 rows from ECP-2.5 results"]
+    got.overdue = [("esb.dso_energised_renewable", date(2026, 10, 1), 137, 91)]
+    _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW)
+    assert run.status == "attention"
+    assert ("overdue list: esb.dso_energised_renewable newest 2026-10-01, 137 days old, "
+            "editions about every 91 days") in rows(con)[0][4]
+    got.overdue = []
     _, run = weekly.run_weekly(con, tmp / "out", tmp / "raw", NOW + timedelta(weeks=1))
     assert run.status == "ok"
 

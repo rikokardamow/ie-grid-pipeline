@@ -35,6 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from iegrid import (
+    checks,
     connected,
     counties,
     esb_legacy,
@@ -113,6 +114,11 @@ def steps(con, run: Run, out: Path, raw: Path, now: datetime, **ingest_kw) -> No
     # (a reciprocating engine, CHP, diesel) sets observed's floor without anything saying so
     run.flag([f'"{word}" {mw} MW in {n} rows' for word, mw, n in plan_score.unclassified(con)],
              "layer 11 technology word", "attention")
+
+    # a list still linked but no longer updated is "unchanged" every week and never "missing"
+    run.flag([f"{source_id} newest {as_of}, {age} days old, editions about every {gap} days"
+              for source_id, as_of, age, gap in checks.overdue_lists(con, now.date())],
+             "overdue list", "attention")
 
     if ecp_due(con):
         notes = counties.read_ecp_files(con, now)

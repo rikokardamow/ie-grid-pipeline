@@ -14,7 +14,9 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
+from statistics import median
 
 from iegrid.sources import file_name
 from iegrid.store import ROOT
@@ -337,6 +339,32 @@ def reupload_lag(con) -> str:
         where fetched_from is not null and date_diff('day', as_of, published_at::date) > 365
         group by 1 order by 1
     """)
+
+
+OVERDUE_FACTOR = 1.5   # a list is overdue when it is older than this many times its usual gap
+OVERDUE_MIN_EDITIONS = 4
+OVERDUE_GAPS_FROM = 6  # the median gap is over the last this-many editions
+
+
+def overdue_lists(con, today: date) -> list[tuple[str, date, int, int]]:
+    """(source_id, newest as-of, age in days, median gap in days) for each of the eight sources whose
+    newest edition is older than OVERDUE_FACTOR times its usual gap. A list that is still linked but no
+    longer updated gives the same sha256 every week, so nothing else notices. The gap is the median
+    over the last six distinct as-of dates, live or archived; a source with fewer than four is skipped."""
+    from iegrid.sources import SOURCES
+
+    out = []
+    for source in SOURCES:
+        dates = [r[0] for r in con.execute(
+            "select distinct as_of from publication where source_id = ? order by as_of", [source.source_id]).fetchall()]
+        if len(dates) < OVERDUE_MIN_EDITIONS:
+            continue
+        recent = dates[-OVERDUE_GAPS_FROM:]
+        gap = median((b - a).days for a, b in pairwise(recent))
+        age = (today - dates[-1]).days
+        if age > OVERDUE_FACTOR * gap:
+            out.append((source.source_id, dates[-1], age, round(gap)))
+    return out
 
 
 @dataclass(frozen=True)
