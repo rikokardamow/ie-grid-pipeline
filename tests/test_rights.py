@@ -4,10 +4,11 @@ never be silent (it carries the words "owner to read")."""
 
 import csv
 import re
+from itertools import takewhile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from iegrid import store
+from iegrid import readme_charts, store
 
 ROOT = store.ROOT
 DATA = ROOT / "src" / "iegrid" / "data"
@@ -16,11 +17,11 @@ CLASSES = {"a", "b", "c", "d"}
 
 def parse_register(text: str) -> list[dict[str, str]]:
     """The rows of the markdown table whose header has a `class` column."""
-    lines = [ln for ln in text.splitlines() if ln.startswith("|")]
-    head = next(i for i, ln in enumerate(lines) if "| class |" in ln)
-    cols = [c.strip() for c in lines[head].strip().strip("|").split("|")]
+    every = text.splitlines()
+    head = next(i for i, ln in enumerate(every) if ln.startswith("|") and "| class |" in ln)
+    cols = [c.strip() for c in every[head].strip().strip("|").split("|")]
     rows = []
-    for ln in lines[head + 2:]:  # skip the |---| rule
+    for ln in takewhile(lambda ln: ln.startswith("|"), every[head + 2:]):  # skip the |---| rule; stop at the table's end
         cells = [c.strip() for c in ln.strip().strip("|").split(" | ")]
         assert len(cells) == len(cols), ln[:80]
         rows.append(dict(zip(cols, cells, strict=True)))
@@ -103,3 +104,25 @@ def test_a_paper_export_cannot_be_committed_by_accident():
     """No figure here is public domain, so ops/export_paper_figures.py's output (paper/) stays untracked,
     with an anchored ignore pattern."""
     assert "/paper/" in (ROOT / ".gitignore").read_text().splitlines()
+
+
+def chart_register(text: str = REGISTER) -> dict[str, tuple[str, set[str]]]:
+    """chart -> (report fields, source_ids) from the table under "Charts and the sources they draw on"."""
+    body = text.split("## Charts and the sources they draw on", 1)[1]
+    rows = [[c.strip() for c in ln.strip().strip("|").split(" | ")] for ln in body.splitlines()
+            if ln.startswith("| `")]
+    return {r[0].strip("`"): (r[1], {s.strip() for s in r[2].split(",")}) for r in rows}
+
+
+def test_every_chart_has_a_sources_row_and_the_class_d_set_is_the_one_named():
+    """A new chart cannot be added to readme_charts.CHARTS without saying which sources it draws on, and a
+    chart cannot start drawing on a class d source without the register (and its named set) changing."""
+    charts = chart_register()
+    assert set(charts) == set(readme_charts.CHARTS)                    # 16 charts, one row each
+    classes = {r["source_id"]: r["class"] for r in parse_register(REGISTER)}
+    assert all(sid in classes for _, sids in charts.values() for sid in sids)
+    class_d = {name for name, (_, sids) in charts.items() if any(classes[s] == "d" for s in sids)}
+    named = re.search(r"Charts drawing on a class d source \((\d+) of (\d+)\): ([^.]+)\.", REGISTER)
+    assert named and (int(named[1]), int(named[2])) == (len(class_d), len(readme_charts.CHARTS))
+    assert set(re.findall(r"`([\w-]+)`", named[3])) == class_d
+    assert class_d == {"firm", "plan", "score", "external", "left", "counties", "map"}   # 7 of 16

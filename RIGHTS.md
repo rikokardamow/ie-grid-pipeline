@@ -4,7 +4,7 @@ Written 2026-11-21 by improve run-01 (an AI implementer session; no human has re
 
 Method: each host's own terms page was fetched with a plain `curl` request (default user agent, no browser spoofing) on 2026-11-21. Where a page refused the request or no terms page could be found, the row says so and the class is d.
 
-**Read this before the table.** Fifteen rows are class d, and some of their data is in tracked files of this public repository: the SEM-O de-rating factors (`derating.csv`, 564 rows), the EirGrid and SONI adequacy tables (`adequacy.csv`, `plan_editions.csv`), and short quoted extracts with URLs in `resolutions.csv`, `cited_counties.csv`, `cited_stations.csv` and `external_checks.csv`. Nothing was moved or deleted by this run. Whether to keep, trim or replace them is the owner's decision (IMPROVE.md, top; PARKING.md, 2026-11-21).
+**Read this before the table.** Fifteen rows are class d, and some of their data is in tracked files of this public repository: the SEM-O de-rating factors (`derating.csv`, 564 rows), the EirGrid and SONI adequacy tables (`adequacy.csv`, `plan_editions.csv`), and short quoted extracts with URLs in `resolutions.csv`, `cited_counties.csv`, `cited_stations.csv` and `external_checks.csv`. Nothing was moved or deleted by this run. Whether to keep, trim or replace them is the owner's decision (IMPROVE.md, top; PARKING.md, 2026-11-21). Seven of the sixteen README charts draw on a class d source. Charts drawing on a class d source (7 of 16): `counties`, `external`, `firm`, `left`, `map`, `plan`, `score`. They are registered in the second table below, and `tests/test_rights.py` fails when a chart is added without a row there or starts drawing on a class d source without this sentence changing.
 
 | source_id | name | hosts | what is used | licence, as read | class | credit line | where it appears | read on | read by |
 |---|---|---|---|---|---|---|---|---|---|
@@ -28,3 +28,26 @@ Method: each host's own terms page was fetched with a plain `curl` request (defa
 | westmeath.examiner | Westmeath Examiner article | www.westmeathexaminer.ie | One short quoted extract with the URL | westmeathexaminer.ie/terms-of-use read: reproduction "for purposes other than private and personal use, is prohibited". Quotation with citation only: owner to read and decide | d | none established | `cited_counties.csv` (tracked) | 2026-11-21 | improve run-01 |
 | offaly.express | Offaly Express article | www.offalyexpress.ie | One short quoted extract with the URL | The site answered a plain request with HTTP 403, so no terms were read (no browser was spoofed). Terms not read: owner to read | d | none established | `cited_counties.csv` (tracked) | 2026-11-21 | improve run-01 |
 | ia.wayback | Internet Archive (CDX index and Wayback captures) | web.archive.org, archive.org | A fetch channel for older editions of the lists above; no Internet Archive content of its own is published | archive.org/about/terms answered a plain request with a page that requires JavaScript, so no terms text was read. The rights in a captured file are the original publisher's (rows eirgrid.lists and esb.networks.lists). Terms not read: owner to read | d | none established | `src/iegrid/backfill.py`; `fetched_from` column in the store (not in git) | 2026-11-21 | improve run-01 |
+
+## Charts and the sources they draw on
+
+One row per entry of `readme_charts.CHARTS`, written on 2026-11-26 by reading each chart function's `rep[...]` keys in `src/iegrid/readme_charts.py` and the module that builds each field in `src/iegrid/report.py`. `source_ids` are the rows of the table above. A chart that reads a class d CSV carries the rows that name that CSV, so `left` carries the rows that `resolutions.csv` quotes and `counties` the rows that `cited_counties.csv` quotes. `ia.wayback` is a fetch channel for older editions of the lists, with no content of its own, so a chart that reads older editions (`history`, `flows`, `slippage`, `left`) is registered under the publisher's row, as that row says. `naturalearth` is the outline under the two maps.
+
+| chart | report fields | source_ids |
+|---|---|---|
+| `technology` | `queue.by_technology` | eirgrid.lists, esb.networks.lists |
+| `history` | `queue.history` | eirgrid.lists |
+| `flows` | `moved.by_year`, `queue.by_technology.transmission_as_of` | eirgrid.lists |
+| `burndown` | `stuck` | esb.networks.lists |
+| `map` | `grid` | eirgrid.lists, esb.networks.lists, osm, naturalearth, abp, sse.thermal |
+| `counties` | `where.counties`, `where.generation_placed_share` | eirgrid.lists, esb.networks.lists, osm, naturalearth, abp, sse.thermal, esb.group, neoen, eplanning, westmeath.examiner, offaly.express |
+| `freshness` | `freshness`, `report_date` | eirgrid.lists, esb.networks.lists |
+| `left` | `left_outcomes`, `report_date` | eirgrid.lists, esb.networks.lists, eirgrid.airaa, excavations, highland.radio, irish.legal, irish.examiner |
+| `pace-dso` | `delivery_pace.distribution` | esb.networks.lists |
+| `pace-tso` | `delivery_pace.transmission_wind` | eirgrid.lists |
+| `slippage` | `target_slippage`, `report_date` | eirgrid.lists |
+| `funnel` | `funnel.batches`, `report_date` | eirgrid.lists, esb.networks.lists |
+| `external` | `external.checks` | eirgrid.lists, esb.networks.lists, iea.wind |
+| `firm` | `firm_capacity` | eirgrid.lists, esb.networks.lists, semo.iaip |
+| `plan` | `queue_vs_plan` | eirgrid.lists, esb.networks.lists, eirgrid.airaa, semo.iaip |
+| `score` | `plan_score` | eirgrid.lists, esb.networks.lists, eirgrid.airaa |
