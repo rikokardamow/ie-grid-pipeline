@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from iegrid import metrics
+from iegrid import metrics, parse, store
 
 
 @pytest.mark.parametrize("text, batch", [
@@ -71,3 +71,33 @@ def test_share_at_compares_batches_at_the_same_age():
     assert b.share_at(12) == 0.1
     assert b.share_at(48) == 0.3
     assert b.share_at(100) is None   # not that old yet
+
+
+def test_a_batch_energised_on_an_unknown_date_is_a_bound_not_a_zero():
+    """Energised rows ESB lists with no date ("Date unavailable at this time") never count at any age, so
+    share_at is a floor; share_at_high adds them, and the two agree when none are undated."""
+    from decimal import Decimal as D
+    batch = metrics.BatchDate(date(2018, 11, 1), True)
+    b = metrics.Burndown("ECP-1", batch, D(50), D(50), 3, 5, ((10, D(10)), (40, D(20))), 92, D(20))
+    assert b.share == 0.5
+    assert b.share_at(36) == 0.1 and b.share_at_high(36) == 0.3
+    assert b.share_at(100) is None and b.share_at_high(100) is None      # not that old yet
+    none = metrics.Burndown("ECP-1", batch, D(30), D(70), 2, 5, ((10, D(10)), (40, D(20))), 92)
+    assert none.undated_mw == 0 and none.share_at(48) == none.share_at_high(48) == 0.3
+
+
+def test_burndown_counts_the_energised_mw_with_no_date_apart_from_the_dated(con, monkeypatch):
+    from datetime import UTC, datetime
+    from decimal import Decimal as D
+
+    monkeypatch.setattr(metrics, "batch_dates", lambda con: {"ECP-1": metrics.BatchDate(date(2018, 11, 1), True)})
+    pid = store.insert(con, store.Publication(
+        "esb.dso_energised_renewable", "u", "a", 1, date(2026, 10, 1), datetime(2026, 10, 29, tzinfo=UTC),
+        "last-modified", "estimated", "raw/a.pdf", datetime(2026, 10, 29, tzinfo=UTC)))
+    con.execute("insert into parse_result values (?, ?, 1, 1, 1, 1, now())", [pid, parse.PARSER_VERSION])
+    for i, (mw, on) in enumerate([(10, "2020-03-01"), (20, None)], 1):
+        con.execute("insert into project_row values (?, ?, ?, 1, ?, 'n', 'Solar', ?, '', '', '', 'ECP-1', "
+                    "'Energised', null, ?, '', '', null)", [pid, parse.PARSER_VERSION, i, f"D{i}", mw, on])
+    [b] = metrics.burndown(con, date(2026, 10, 1))
+    assert (b.energised_mw, b.undated_mw) == (D(30), D(20))
+    assert b.energised_at == ((16, D(10)),)

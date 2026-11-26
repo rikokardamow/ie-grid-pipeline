@@ -136,6 +136,7 @@ class Burndown:
     contracted_n: int
     energised_at: tuple[tuple[int, Decimal], ...]   # (months after result, MW), sorted
     age_months: int
+    undated_mw: Decimal = Decimal(0)   # energised, but the list gives no date: in no energised_at bucket
 
     @property
     def total_mw(self) -> Decimal:
@@ -151,6 +152,14 @@ class Burndown:
             return None
         done = sum((mw for m, mw in self.energised_at if m <= months), start=Decimal(0))
         return float(done / self.total_mw)
+
+    def share_at_high(self, months: int) -> float | None:
+        """share_at plus the energised MW with no date, as if all of it had come by then: the upper
+        bound beside share_at's floor. Equal to share_at when nothing is undated."""
+        if months > self.age_months or not self.total_mw:
+            return None
+        done = sum((mw for m, mw in self.energised_at if m <= months), start=Decimal(0))
+        return float((done + self.undated_mw) / self.total_mw)
 
 
 def latest_dso_as_of(con) -> date:
@@ -173,6 +182,7 @@ def burndown(con, today: date | None = None) -> list[Burndown]:
     mw: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
     n: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     when: dict[str, list[tuple[int, Decimal]]] = defaultdict(list)
+    undated: dict[str, Decimal] = defaultdict(Decimal)
     for kind, ids in pubs.items():
         rows = con.execute(f"""
             select processing_type, mec_mw, energised_on from project_row
@@ -187,8 +197,10 @@ def burndown(con, today: date | None = None) -> list[Burndown]:
             n[b][kind] += 1
             if kind == "energised" and energised_on is not None:
                 when[b].append((max(0, _months(dates[b].when, energised_on)), m))
+            elif kind == "energised":
+                undated[b] += m
     return [Burndown(b, dates[b], mw[b]["energised"], mw[b]["contracted"], n[b]["energised"],
-                     n[b]["contracted"], tuple(sorted(when[b])), _months(dates[b].when, as_of))
+                     n[b]["contracted"], tuple(sorted(when[b])), _months(dates[b].when, as_of), undated[b])
             for b in sorted(mw, key=lambda x: dates[x].when)]
 
 

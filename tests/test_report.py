@@ -105,3 +105,19 @@ def test_a_page_with_nothing_placed_yet_still_draws(tmp_path):
     pdf = report.render(none, tmp_path / "r.pdf")
     with pdfplumber.open(pdf) as p:
         assert "placed" not in p.pages[0].extract_text()
+
+
+def test_energised_mw_with_no_date_is_said_when_there_is_some_and_nothing_when_there_is_none(tmp_path):
+    import pdfplumber
+
+    def page(undated):
+        burn = [{**b, "undated_mw": undated, "share_at_high": 0.3} for b in REP["stuck"]["burndown"]]
+        rep = {**REP, "stuck": {**REP["stuck"], "burndown": burn}}
+        assert checks.numbers_not_from_report(rep, report.render, tmp_path) == []
+        with pdfplumber.open(report.render(rep, tmp_path / "r.pdf")) as p:
+            return " ".join(p.pages[0].extract_text().split())
+
+    assert "ECP-1 plus up to 20 MW energised on an unknown date" in page(20.0)
+    assert "unknown date" not in page(0.0)
+    with pdfplumber.open(report.render(REP, tmp_path / "old.pdf")) as p:     # a report from before the field
+        assert "unknown date" not in p.pages[0].extract_text()

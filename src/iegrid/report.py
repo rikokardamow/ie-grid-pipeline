@@ -170,7 +170,9 @@ def _stuck(con) -> dict:
                                  "first_signed": str(first[r[0]])} for m, r in waiting],
             "burndown": [{"batch": b.batch, "results": b.result.label(), "age_months": b.age_months,
                           "share_now": _f(b.share), "share_at": _f(b.share_at(at)),
-                          "projects": b.energised_n + b.contracted_n} for b in burn],
+                          "projects": b.energised_n + b.contracted_n,
+                          "undated_mw": _f(b.undated_mw), "share_at_high": _f(b.share_at_high(at))}
+                         for b in burn],
             "burndown_first": old[0].batch if old else None,
             "burndown_first_at": _f(old[0].share_at(at)) if old else None,
             "burndown_later_max_at": _f(max(b.share_at(at) for b in old[1:])) if len(old) > 1
@@ -529,6 +531,11 @@ def render(rep: dict, path: Path) -> Path:
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(TOKENS["border"])
     y -= 0.14
+    # energised on a date the list does not give is in no share_at: say how much could be
+    unknown = [f"{b['batch']} plus up to {b['undated_mw']:.0f} MW energised on an unknown date"
+               for b in bd if (b.get("undated_mw") or 0) > 0]
+    if unknown:
+        text("  ·  ".join(unknown), size=7.2, color=TOKENS["muted"], dy=0.0135, width=150)
 
     wh = rep["where"]
     placed = wh["generation_placed_share"]  # None when nothing is placed yet
