@@ -375,6 +375,7 @@ None of I-01 to I-06 is partial; all are done.
 - **Acceptance.** Passes on the committed files: 16 of 16 in `README.md`, plus the layer READMEs that embed a chart. Changing `16.57` to `16.58` in `README.md:32` fails, naming `technology`.
 - **Risk.** A deliberate wording difference between README and caption would need the caption changed in the chart code. That is intended: the chart code is where findings are computed.
 - **Implement in this run: yes.**
+- **Status:** done in fb7a3e9. 16 of 16 captions in README.md match their .tex finding and source, plus the three layer READMEs that embed a chart (firm, plan, score). The only normalisation beyond the item's two is LaTeX `--` to an en dash (pace-dso and pace-tso print "2023--2025" in the .tex). Changing `16.57` to `16.58` in README.md fails, naming `technology` (checked and restored). `pytest -q -p no:warnings` -> 652 passed, 27 skipped; `ruff check` -> All checks passed. RISK.md's README row updated.
 
 ### I-26 The burn-down's "share at three years" leaves undated energisations out with no bound
 
