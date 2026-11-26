@@ -325,6 +325,7 @@ None of I-01 to I-06 is partial; all are done.
 - **Acceptance.** Rows on one energised edition: OCGT 115.2 (2025-03-31), Battery 20 (2025-05-01), `Gas Fired Reciprocating Engines` 50 (2025-06-01), Diesel 10 (2023-06-01, before the start). `unclassified(con) == [("Gas Fired Reciprocating Engines", 50.0, 1)]`, and 2025 `observed_mw == 307.2` (192 + 115.2, unchanged). A row `Nat.  Gas` with a doubled space counts as gas through `canon`. In `tests/test_weekly.py`, with `plan_score.unclassified` stubbed to one hit, the run is `attention` and `run.problems` contains `Gas Fired Reciprocating Engines`; with it stubbed to `[]`, the quiet week stays `ok`.
 - **Risk.** The first real run may go `attention` once for words already on the list. That is intended: those words are exactly the unknown that sets observed's floor.
 - **Implement in this run: yes.**
+- **Status:** done in 9f61d79. Problem confirmed (new tests failed first: the engine row was in no list and nothing said so). `plan_score.NOT_CONVENTIONAL`, `unclassified(con)` and the report field `unclassified` added; the observed filter now runs in Python over `vocab.canon`; `weekly.steps` flags `layer 11 technology word` as attention. No ambiguous word moved into GAS; PARKING.md records the owner's reading to settle. `pytest -q -p no:warnings` -> 638 passed, 27 skipped; `ruff check` -> All checks passed. The test_weekly fixture stubs `plan_score.unclassified` by default. Site untouched.
 
 ### I-22 No alarm when a publisher stops updating a list but leaves the old PDF up
 
